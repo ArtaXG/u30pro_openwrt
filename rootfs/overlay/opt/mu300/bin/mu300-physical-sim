@@ -145,7 +145,9 @@ ok() {
 wait_card() {
     local n=0 answer
     while [ "$n" -lt 8 ]; do
-        answer=$(query 'AT+CPIN?' 3) || return 1
+        # SIM startup can briefly leave the existing owner without a reply.
+        # Consume this attempt, not the whole readiness/rollback transaction.
+        answer=$(query 'AT+CPIN?' 3) || answer=
         case "$answer" in *'+CPIN:'*) return 0;; esac
         n=$((n+1)); [ "$n" -ge 8 ] || sleep 1
     done
@@ -156,10 +158,16 @@ wait_card() {
 # through this same scoped owner before committing a physical source change.
 # Reuse mobile-data's 30 startup checks; never reset CP.
 wait_radio() {
-    local n=0 state
+    local n=0 state answer
     while [ "$n" -lt 30 ]; do
-        state=$(query 'AT+CFUN?' 4 | sed -n 's/^+CFUN: *\([0124]\)$/\1/p')
-        case "$state" in 1) return 0;; 0|2|4) ;; *) return 1;; esac
+        answer=$(query 'AT+CFUN?' 4) || answer=
+        state=$(printf '%s\n' "$answer" | sed -n 's/^+CFUN: *\([0124]\)$/\1/p')
+        case "$state" in
+            1) return 0;;
+            0|2|4) ;;
+            '') [ -z "$answer" ] || return 1;;
+            *) return 1;;
+        esac
         n=$((n+1)); [ "$n" -ge 30 ] || sleep 1
     done
     return 1
@@ -360,7 +368,15 @@ fi
 mkdir -p "$R/mu300"; : > "$R/mu300/${model}-switch-incomplete"
 route() { "$BIN/mobile-data" radio-locked "$SELF" --route "$1"; }
 restore() {
-    route "$previous" && logical "$old_actual" || return 1
+    # An unused peer source may originally be empty. Restore its mux without
+    # demanding an ATR, then verify the original data stack through its owner.
+    # The original active source still requires the full readiness/RF path.
+    if { [ "$model" = u30pro ] || [ "$model" = f50pro ]; } && [ "$stack" != "$old_actual" ]; then
+        "$BIN/mobile-data" radio-locked "$SELF" --pair-route "$previous" || return 1
+    else
+        route "$previous" || return 1
+    fi
+    logical "$old_actual" || return 1
     uci -q set "unisoc_modem.main.data_sim=$old_data" || return 1
     if [ -n "$old_pref" ]; then uci -q set "unisoc_modem.main.${model}_card=$old_pref" || return 1;
     else uci -q delete unisoc_modem.main.${model}_card || true; fi

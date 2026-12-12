@@ -46,6 +46,9 @@ class RetainedRoot(unittest.TestCase):
         # This fixture deliberately has only a platform marker, not an APK
         # database/root filesystem. Dependency installation is a separate
         # stage; never run a real ARM64 Docker install in this source-copy test.
+        patcher = mock.patch.object(package, 'upgrade_uhttpd')
+        self.uhttpd_upgrade = patcher.start()
+        self.addCleanup(patcher.stop)
         self.lpac_install = mock.Mock()
         run_path = package.runpy.run_path
 
@@ -121,6 +124,7 @@ class RetainedRoot(unittest.TestCase):
             with self.subTest(refresh=refresh), self.assertRaises(SourceCopyReached):
                 package.sources(refresh=refresh)
         self.assertEqual(self.lpac_install.call_count, 2)
+        self.assertEqual(self.uhttpd_upgrade.call_count, 2)
         self.lpac_install.assert_called_with(self.root, package.LAYOUT['lpac_apks'], package.ROOT_IMAGE)
         self.assertEqual(json.loads((self.stage/'state.json').read_text()), self.state)
 

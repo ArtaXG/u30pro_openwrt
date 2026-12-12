@@ -136,6 +136,7 @@ docker run --rm --platform linux/arm64 \
   -v "$TOP/tools/stage-flow-offload.py":/in/stage-flow-offload.py:ro \
   -v "$TOP/tools/stage-ntp.py":/in/stage-ntp.py:ro \
   -v "$TOP/tools/stage-package-manager.py":/in/stage-package-manager.py:ro \
+  -v "$TOP/openwrt/upgrade-uhttpd.sh":/in/upgrade-uhttpd.sh:ro \
   -v "$TOP/openwrt/patches/wifi-scripts-no-dfs.patch":/in/wifi-scripts-no-dfs.patch:ro \
   -v "$TOP/openwrt/patches/wifi-scripts-chanlist-band.patch":/in/wifi-scripts-chanlist-band.patch:ro \
   -v "$TOP/boot/module-order.txt":/in/module-order.txt:ro -v "$IN/out/modules":/in/modules:ro \
@@ -164,6 +165,7 @@ apk_retry() {
     done
 }
 apk_retry update >/dev/null
+sh /in/upgrade-uhttpd.sh /
 # openssl-util: general TLS certificate inspection and maintenance tools;
 # i2c-tools, gpiod-tools: mu300-usb (the charger of the U30 Air) and mu300-nfc (its NFC tag)
 apk_retry add --allow-untrusted /in/wifi-sae/*.apk >/dev/null

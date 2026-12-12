@@ -139,6 +139,9 @@ const tick=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
             assert.equal(common.selectedSlot(),target===0||target===3?'0':'1','source combinations do not change the viewed/data slot');
         }
         physical.ready=false;await view.refresh();assert(button.disabled);
+        physical.ready=true;await view.refresh();
+        assert(!button.disabled,'recovered physical source must become clickable without reloading');
+        assert(!select.disabled,'recovered physical selector must become editable without reloading');
         view.unload();
     }
     console.log('SIM UI: scoped RPC, shared controls, V50/U30 Pro and all six F50 Pro hardware variants pass; reversed external labels retain native card IDs');

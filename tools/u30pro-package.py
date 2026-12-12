@@ -156,6 +156,7 @@ def dependencies():
     # replace dependencies selected here. Preserve all runtime feed settings.
     subprocess.run(command + ['update'], check=True)
     subprocess.run(command + ['add', '--scripts=no', '--commit-hooks=no', *PACKAGES], check=True)
+    upgrade_uhttpd()
     packages = (ROOT/'lib/apk/db/installed').read_text()
     if not re.search(r'^P:dnsmasq-full$', packages, re.M) or re.search(r'^P:dnsmasq$', packages, re.M):
         raise ValueError('Expected dnsmasq-full without a second reduced provider')
@@ -168,6 +169,14 @@ def dependencies():
                     'export IPKG_INSTROOT=/target; root=/target; . /target/lib/functions.sh; '
                     'for f in /target/lib/apk/packages/*.rusers; do [ ! -f "$f" ] || add_group_and_user "$f"; done'], check=True)
     (STAGE / 'state.json').write_text(json.dumps({'base': BASE_SHA, 'step': 'dependencies-installed'}))
+
+
+def upgrade_uhttpd():
+    subprocess.run(['docker', 'run', '--rm', '--platform', 'linux/arm64',
+                    '-v', str(ROOT)+':/target',
+                    '-v', str(TOP/'openwrt/upgrade-uhttpd.sh')+':/upgrade-uhttpd.sh:ro',
+                    '--entrypoint', '/bin/sh', ROOT_IMAGE,
+                    '/upgrade-uhttpd.sh', '/target'], check=True)
 
 
 def copy_tree(source, target):
@@ -211,6 +220,7 @@ def sources(refresh=False):
             raise ValueError('Retained root is not the registered U30 Pro profile')
     runpy.run_path(str(TOP/'openwrt/stage-lpac.py'))['install'](ROOT, LAYOUT['lpac_apks'], ROOT_IMAGE)
     runpy.run_path(str(TOP/'openwrt/stage-wifi.py'))['install'](ROOT, LAYOUT['wifi_apks'], ROOT_IMAGE)
+    upgrade_uhttpd()
     # The prepared root belongs to this workspace, not to the previous ZIP's
     # checkout location. Archives may be moved/deleted after publication.
     # Reapply current sources, then verify kernel/runtime and the resulting root
