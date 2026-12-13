@@ -24,6 +24,19 @@ class U30ProCards(fixtures.PhysicalCardsFixture):
     def preinit(self,shell):
         return self.script(shell,TOP/'devices/u30pro/overlay/usr/sbin/u30pro-sim-preinit',**self.extra)
 
+    def test_external_mux_writes_only_the_numeric_value(self):
+        # A panel-launched BusyBox can flush a trailing newline separately.
+        # sysfs rejects that second, newline-only write after changing the mux.
+        for shell in self.each_shell():
+            self.args.write_bytes(b'zteboot.zte_boardid=3\0')
+            self.state.write_text(json.dumps(self.initial))
+            (self.hw/'psim_select').write_text('0\n')
+            for target,value in ((3,b'1'),(0,b'0')):
+                result=self.call(shell,'apply',str(target))
+                self.assertEqual(result.returncode,0,result.stderr)
+                self.assertEqual((self.hw/'psim_select').read_bytes(),value)
+                self.assertFalse((self.run/'mu300/u30pro-switch-incomplete').exists())
+
     def test_physical_selection_recovers_old_registration_wait_without_reboot(self):
         for shell in self.each_shell():
             for enabled in (True,False):

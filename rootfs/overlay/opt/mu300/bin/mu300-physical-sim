@@ -202,7 +202,10 @@ route_one() {
     if [ "$old" != "$value" ]; then
         ok 'AT+SFUN=5' 30 || fail physical_card_power_failed
         ok 'AT+SFUN=3' 8 || fail physical_card_power_failed
-        printf '%s\n' "$value" > "$HW/$attribute" || fail physical_mux_write_failed
+        # BusyBox printf may flush the value and newline as separate writes
+        # when launched by the panel. A newline-only sysfs write is invalid,
+        # even after the value changed successfully. Send only the value.
+        printf '%s' "$value" > "$HW/$attribute" || fail physical_mux_write_failed
         [ "$(cat "$HW/$attribute")" = "$value" ] || fail physical_mux_write_failed
         # Original EVENT_ESIM_DOWN_AND_UP / EVENT_PSIM_DOWN_AND_UP delay.
         sleep 5
