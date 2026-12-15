@@ -40,6 +40,15 @@ function screen_data_slot(view,saved) {
     let actual=view.modem?.data_sim;
     return actual===0 || actual===1?''+actual:saved=='1'?'1':'0';
 }
+function screen_sim_locks(view) {
+    let known=0, locked=0;
+    for(let s in view?.modem?.sims || []) {
+        if(!(s.slot in [0,1]) || !(s.state in ['ready','locked','absent']))continue;
+        known |= 1<<s.slot;
+        if(s.state=='locked')locked |= 1<<s.slot;
+    }
+    return {sim_pin_known:known,sim_pin_locked:locked};
+}
 function screen_sms(slot,bus,ack_visible) {
     let pending=sms_reads; sms_reads={};
     let sms=bus.call('mu300dash','sms_list',{page:'1',slot}) || {};
@@ -185,6 +194,8 @@ function run() {
     }
     let cards=screen_data_cards(sim.physical || {});
     for(let key in keys(cards))data[key]=cards[key];
+    let locks=screen_sim_locks(view);
+    for(let key in keys(locks))data[key]=locks[key];
     let sms=screen_sms(slot,bus,req.sms_ack);
     for(let key in keys(sms))data[key]=sms[key];
     // List fields are already sanitized individually; keep their TAB framing.
@@ -242,7 +253,7 @@ const rail_events=bus.listener('mu300.modem.high_rail',(event,msg)=>{
 const owner_events=bus.listener('ubus.object.remove',(event,msg)=>{
     if(msg?.path=='mu300.modem') {
         rail_revision++;rail_active=false;
-        bus.call('u30pro.panel','feed',{partial:true,data:{high_rail:'0'}});
+        bus.call('u30pro.panel','feed',{partial:true,data:{high_rail:'0',sim_pin_known:'0',sim_pin_locked:'0'}});
         traffic_changed(true);
     }
     if(msg?.path=='unisoc.traffic')traffic_changed(true);

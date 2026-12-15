@@ -47,6 +47,25 @@ int main(int argc,char **argv) {
  assert(gx_has_all(FN14,"套餐剩余本周期上滑查看明细今日用量本月用量下次重置流量统计暂不可用已达断网线正在暂停上网请留意用量"));
  assert(gx_has_all(FN16,"流量提醒好的不限量"));
  int group=atoi(argv[1]);
+ if(group==7) {
+  assert(gx_has_all(FN14,"请前往网页后台SIM卡管理解锁PIN/PUK后使用"));
+  assert(gx_has_all(FN16,"SIM已锁定好的"));
+  D.sim_pin_known=3;D.sim_pin_locked=3;
+  assert(sim_pin_visible()==1);compose();assert(nhits==1 && hits[0].id==H_SIM_PIN_OK);
+  if(getenv("SCREEN_PIN_SHOT"))shot_write(getenv("SCREEN_PIN_SHOT"),"u30pro-pin-notice");
+  tap(120,195);assert(sim_pin_visible()==2);tap(120,195);assert(!sim_pin_visible());
+  for(int i=0;i<1000;i++)assert(!sim_pin_visible());
+  D.sim_pin_known=0;assert(!sim_pin_visible());D.sim_pin_known=3;assert(!sim_pin_visible());
+  D.sim_pin_locked=0;assert(!sim_pin_visible());D.sim_pin_locked=2;assert(sim_pin_visible()==2);
+  asleep=1;assert(!sim_pin_visible());asleep=0;
+  locked=1;assert(!sim_pin_visible());locked=0;
+  pin_mode=PIN_UNLOCK;assert(!sim_pin_visible());pin_mode=0;
+  charger_only=1;assert(!sim_pin_visible());charger_only=0;
+  power_menu=1;compose();assert(hits[0].id!=H_SIM_PIN_OK);power_menu=0;
+  frame(1,"priority",0);compose();assert(hits[0].id==H_TRAFFIC_OK);tap(120,195);
+  compose();assert(hits[0].id==H_SIM_PIN_OK);tap(120,195);assert(!sim_pin_visible());
+  D.sim_pin_locked=0;assert(!sim_pin_visible());D.sim_pin_locked=1;assert(sim_pin_visible()==1);
+ }
  if(group==1) {
   for(int p=0;p<NPAGES;p++) {
    page=p;frame(1,"cycle-limit",0);assert(traffic_popup);compose();
@@ -216,6 +235,17 @@ int main(int argc,char **argv) {
     @classmethod
     def tearDownClass(cls):
         cls.tmp.cleanup()
+
+    def test_sim_pin_projection_uses_only_existing_cache(self):
+        feed=(OVERLAY/'usr/sbin/u30pro-ui-feed').read_text()
+        start=feed.index('function screen_sim_locks(view) {')
+        code=feed[start:feed.index('function screen_sms(',start)]
+        code+='\nfunction check(v,k,l){if(v.sim_pin_known!=k||v.sim_pin_locked!=l)die("wrong SIM projection");}\ncheck(screen_sim_locks({modem:{sims:[{slot:0,state:\'ready\'},{slot:1,state:\'locked\'}]}}),3,2);\ncheck(screen_sim_locks({modem:{sims:[{slot:0,state:\'unknown\'},{slot:1,state:\'absent\'}]}}),2,0);\ncheck(screen_sim_locks({modem:{sims:[{slot:2,state:\'locked\'}]}}),0,0);\ncheck(screen_sim_locks({}),0,0);\nprint(\'PASS cached SIM masks; unknown/owner loss withdrawn; no AT transaction\\n\');\n'
+        r=subprocess.run(['docker','run','--rm','--network','none','--entrypoint','ucode','mu300-openwrt-ra-native:25.12.5','-e',code],capture_output=True,text=True,timeout=20)
+        self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+
+    def test_sim_pin_notice_layout_ack_state_and_priority(self):
+        self.native(7)
 
     def test_data_toggle_layout_confirmation_and_stale_results(self):
         self.native(6)

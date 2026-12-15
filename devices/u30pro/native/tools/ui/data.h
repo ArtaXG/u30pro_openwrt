@@ -251,6 +251,7 @@ static void feed_set(const char *k, char *v)
 	S("ssid", D.ssid); S("psk", D.psk); S("wifi_band", D.wifi_band); S("kernel", D.kernel); S("slot", D.slot); S("version", D.version);
 	I("cell_connected", D.cell_connected); I("csq", D.csq); I("have_sig", D.have_sig); I("band", D.band); I("pci", D.pci);
     I("data_ready",D.data_ready); I("data_enabled",D.data_enabled); I("data_slot",D.data_slot);
+    I("sim_pin_known",D.sim_pin_known); I("sim_pin_locked",D.sim_pin_locked);
 	I("earfcn", D.earfcn); I("bw_idx", D.bw_idx); I("nr", D.nr); I("nr_idle", D.nr_idle); I("nr_band", D.nr_band); I("nr_pci", D.nr_pci); I("nr_arfcn", D.nr_arfcn); I("nr_bw", D.nr_bw); I("wifi_enabled", D.wifi_enabled); I("wifi_active", D.wifi_active);
     I("wifi_sleep_ready",D.wifi_sleep_ready); I("wifi_sleep_minutes",D.wifi_sleep_minutes); I("wifi_sleeping",D.wifi_sleeping);
 	I("chg_control_ok", D.chg_control_ok); I("chg_bypass", D.chg_bypass);

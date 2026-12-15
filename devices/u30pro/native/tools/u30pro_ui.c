@@ -321,6 +321,18 @@ static void pin_press(int k)
 /* UI acknowledgement is volatile. Neither dismissal nor a wake writes policy. */
 static char traffic_seen[2][128];
 static char traffic_presented[128];
+/* Cache-derived reminder only. Unknown state hides the notice without
+ * forgetting an acknowledgement; confirmed unlock/removal rearms that slot. */
+static int sim_pin_visible(void)
+{
+    unsigned known=(unsigned)D.sim_pin_known & 3u;
+    unsigned locked_mask=(unsigned)D.sim_pin_locked & known;
+    sim_pin_acknowledged &= ~(known & ~locked_mask);
+    if(charger_only || asleep || locked || pin_mode || !D.feed_ok)return 0;
+    unsigned pending=locked_mask & ~sim_pin_acknowledged;
+    return pending&1u?1:pending&2u?2:0;
+}
+
 static void traffic_receive(void)
 {
     static unsigned applied;
@@ -1171,7 +1183,7 @@ static void ui_touch(int type, int x, int y, long ms)
 			 * destination before resolving a tap, scroll or another swipe. */
 			compose();
 		}
-		if (pin_mode && !power_menu && !incoming_visible() && !traffic_popup && !data_confirm) {
+		if (pin_mode && !power_menu && !incoming_visible() && !traffic_popup && !sim_pin_visible() && !data_confirm) {
 			/* the ring pad has wedge-shaped keys: found by angle and radius, not by the rectangle hits */
 			int k = pin_mode == PIN_LOCKSCR ? -1 : pin_hit(x, y);
 
@@ -1184,7 +1196,7 @@ static void ui_touch(int type, int x, int y, long ms)
 			}
 			return;
 		}
-		if (game_active && !power_menu && !incoming_visible() && !traffic_popup && !data_confirm && !notice[0]) {
+		if (game_active && !power_menu && !incoming_visible() && !traffic_popup && !sim_pin_visible() && !data_confirm && !notice[0]) {
 			game_touch_event(GM_DOWN, x, y);
 			return;
 		}
@@ -1213,7 +1225,7 @@ static void ui_touch(int type, int x, int y, long ms)
 		if (press_on && (abs(dx) > 6 || abs(dy) > 6)) press_end(now, 0);
 		if (!tc.dir && (abs(dx) > 12 || abs(dy) > 12)) tc.dir = abs(dx) * 10 > abs(dy) * 13 ? 1 : 2;
 		if (tc.dir && hold_id) { hold_id = 0; hold_pct = 0; }
-		if (power_menu || incoming_visible() || traffic_popup || data_confirm) return;
+		if (power_menu || incoming_visible() || traffic_popup || sim_pin_visible() || data_confirm) return;
 		/* the lock screen opens the unlock pad on a swipe in any direction (the soft lock only on a long press); the pad itself takes
 		   taps only */
 		if (pin_mode == PIN_LOCKSCR && !lock_soft && (abs(dx) > 30 || abs(dy) > 30)) { pin_open(PIN_UNLOCK); tc.swallow = 1; last_gesture = "swipe-unlock"; }
@@ -1263,6 +1275,16 @@ static void ui_touch(int type, int x, int y, long ms)
         if (!tc.dir && !tc.hold_fired) {
             int h = hit_at(tc.x0, tc.y0);
             if (h >= 0 && hits[h].id == H_TRAFFIC_OK) traffic_ack();
+        }
+        return;
+    }
+    if (sim_pin_visible() && !notice[0]) {
+        if (!tc.dir && !tc.hold_fired) {
+            int h=hit_at(tc.x0,tc.y0), slot=sim_pin_visible();
+            if(h>=0 && hits[h].id==H_SIM_PIN_OK && slot) {
+                sim_pin_acknowledged |= 1u << (slot-1);
+                dirty=1;
+            }
         }
         return;
     }
@@ -1331,7 +1353,7 @@ static void ui_touch(int type, int x, int y, long ms)
 
 static void touch_tick(long now)
 {
-	if (!tc.down || tc.swallow || tc.dir || tc.hold_fired || power_menu || incoming_visible() || traffic_popup || data_confirm) return;
+	if (!tc.down || tc.swallow || tc.dir || tc.hold_fired || power_menu || incoming_visible() || traffic_popup || sim_pin_visible() || data_confirm) return;
 	if (pin_mode) {
 		/* a long press on the lock screen opens the unlock pad, or the soft lock itself; a finger that moved does not count */
 		if (pin_mode == PIN_LOCKSCR && lock_soft && now - tc.t0 >= SOFT_HOLD_MS && abs(tc.x - tc.x0) <= 12 && abs(tc.y - tc.y0) <= 12) {
@@ -1425,7 +1447,7 @@ static void ui_key(int code, long duration_ms)
         }
         return;
     }
-    if (traffic_popup && !asleep && !notice[0] && !power_menu && code != 116) return;
+    if ((traffic_popup || sim_pin_visible()) && !asleep && !notice[0] && !power_menu && code != 116) return;
 	if (home && duration_ms < 0 && !power_menu) {
 		if (key_double != KA_NONE && key_double != KA_DEFAULT && !(pin_mode && !lock_soft)) key_run(key_double, 2);
 		return;
@@ -1609,6 +1631,12 @@ static void compose(void)
         draw_press(&scr);
         return;
     }
+    if (sim_pin_visible()) {
+        bg_fill(&scr,0,0,1);
+        g_reg=1;draw_sim_pin_alert(&scr,sim_pin_visible());g_reg=0;
+        draw_press(&scr);
+        return;
+    }
 	if (pin_mode) {
 		bg_fill(&scr, 0, 0, pin_mode != PIN_LOCKSCR);
 		g_reg = pin_mode != PIN_LOCKSCR;      /* the lock screen shows the home screen without its touch areas */
@@ -1710,7 +1738,7 @@ static int live_here(void)
 	int m = live_mask();
 
 	if (asleep || notice[0] || tc.down || !m || game_active) return 0;
-    if ((traffic_popup || data_confirm) && !power_menu && !incoming_visible()) return !!(m & LIVE_POPUP);
+    if ((traffic_popup || sim_pin_visible() || data_confirm) && !power_menu && !incoming_visible()) return !!(m & LIVE_POPUP);
 	if (pin_mode == PIN_LOCKSCR) return !!(m & LIVE_LOCK);
 	if (anim_on || dragging || sheet_anim || tc.sdrag || fling.on || scroll_moving || tx_off < -.5f || tx_off > .5f) return 0;
 	if (pin_mode) return !!(m & LIVE_PIN);
@@ -1743,7 +1771,7 @@ static long frame_interval(void);
 
 static int charging_animation_visible(void)
 {
-	if (asleep || !D.bat_ok || D.bat_pct <= 0 || !D.charging || notice[0] || power_menu || incoming_visible() || traffic_popup || data_confirm || game_active) return 0;
+	if (asleep || !D.bat_ok || D.bat_pct <= 0 || !D.charging || notice[0] || power_menu || incoming_visible() || traffic_popup || sim_pin_visible() || data_confirm || game_active) return 0;
 	if (pin_mode) return pin_mode == PIN_LOCKSCR;
 	if (ov != OV_NONE || sheet_is_open()) return 0;
 	return page == PG_HOME || (page == PG_FUNC && fn_sub >= 0 && fn_sub < nfn_entries &&
@@ -1752,7 +1780,7 @@ static int charging_animation_visible(void)
 
 static int game_fast_now(void)
 {
-	return game_active && game_needs_fast_frames() && !asleep && !notice[0] && !power_menu && !incoming_visible() && !traffic_popup && !data_confirm && !pin_mode;
+	return game_active && game_needs_fast_frames() && !asleep && !notice[0] && !power_menu && !incoming_visible() && !traffic_popup && !sim_pin_visible() && !data_confirm && !pin_mode;
 }
 
 static int fast_frames(void)
@@ -2292,7 +2320,7 @@ int main(int argc, char **argv)
 			dirty = 1;
 		}
 		nav_tick(now);
-		if (game_active && !asleep && !notice[0] && !power_menu && !incoming_visible() && !traffic_popup && !data_confirm && !pin_mode) {
+		if (game_active && !asleep && !notice[0] && !power_menu && !incoming_visible() && !traffic_popup && !sim_pin_visible() && !data_confirm && !pin_mode) {
 			game_tick(now);
 			if (game_needs_fast_frames()) dirty = 1;
 		}

@@ -298,6 +298,7 @@ static int m_feed(struct ubus_context *c, struct ubus_object *o, struct ubus_req
 	if (!tb[F_PARTIAL] || !blobmsg_get_bool(tb[F_PARTIAL])) {
 		D.nsms = 0;
 		D.lan_ip[0] = 0;
+        D.sim_pin_known = D.sim_pin_locked = 0;
 		D.imei[0] = 0;
 		for (int i = 0; i < 6; i++) D.sms[i].id[0] = 0;
 		D.sinr_ok = D.nr = D.nr_idle = D.nr_rsrp_ok = D.nr_sinr_ok = 0;

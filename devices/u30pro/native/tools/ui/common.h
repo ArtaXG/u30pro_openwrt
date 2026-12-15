@@ -49,6 +49,7 @@ typedef struct {
 	char cell_state[24], op[32], rat[8], ip[48], iface[16];
 	int cell_connected, csq, have_sig, band, pci, earfcn;
     int data_ready, data_enabled, data_slot;
+    int sim_pin_known, sim_pin_locked;
 	int high_rail;          /* whole-device modem indication, independent of the viewed SIM */
 	int data_card_mask, data_card_current, data_card_ready;
 	char lte_bw[48];	/* MU300 parsed downlink component widths, with unit */

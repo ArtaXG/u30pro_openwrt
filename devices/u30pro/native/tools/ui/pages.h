@@ -28,7 +28,7 @@ enum { H_NONE, H_WIFI_TOGGLE, H_QR, H_RECONNECT, H_SLEEP, H_THEME, H_REBOOT, H_C
        H_SMS_REFRESH, H_QR_ADMIN, H_BACK, H_SHEET_CLOSE, H_OPEN_SMS, H_OPEN_POWER, H_WAKE, H_LOCK_TOGGLE, H_PIN_SET, H_RELAY_TOGGLE, H_BYPASS,
        H_SIG_RAT, H_OPEN_BATLOG, H_GLASS, H_GLASS_BLUR, H_GLASS_TINT, H_WP_DIM, H_WP_LIVE,
        H_POWER_OFF, H_POWER_RESTART, H_POWER_CANCEL, H_POWER_CONFIRM, H_CALL_IGNORE, H_CALL_HANGUP, H_DATA_SIM0, H_DATA_SIM1, H_DATA_SIM2, H_DATA_SIM3,
-       H_TRAFFIC_OK, H_OPEN_TRAFFIC, H_WIFI_SLEEP_OPEN, H_DATA_TOGGLE, H_DATA_CONFIRM, H_DATA_CANCEL,
+       H_TRAFFIC_OK, H_OPEN_TRAFFIC, H_WIFI_SLEEP_OPEN, H_DATA_TOGGLE, H_DATA_CONFIRM, H_DATA_CANCEL, H_SIM_PIN_OK,
        H_SMS_ROW = 100, H_GOTO = 200, H_FN = 300, H_PIN = 500, H_BH_RANGE = 600, H_WIFI_SLEEP_TIME = 700, H_GAME = 800 };
 /* keys of the PIN pad: H_PIN + 0..9 digits, then delete, confirm and cancel (setting a new PIN), back (unlock pad -> lock screen) */
 enum { PIN_DEL = 10, PIN_OK, PIN_CANCEL, PIN_BACK };
@@ -50,6 +50,7 @@ static long g_ms;
 static int charger_only;
 static int traffic_popup, traffic_waiting;
 static unsigned traffic_check;
+static unsigned sim_pin_acknowledged;
 static int theme_idx, ov, ov_arg, sms_scroll, sms_lines_n;
 static Sms sms_detail;
 static int sms_detail_slot, sms_list_scroll;
@@ -889,6 +890,21 @@ static void page_traffic_detail(Cv *c)
         TXTR(c, FN16, 190, y + 38, fit, i == 2 ? C_TXT : TH()->a);
     }
     scroll_end(c, 1, 488);
+}
+
+static void draw_sim_pin_alert(Cv *c, int slot)
+{
+    char label[48];
+    snprintf(label, sizeof label, "SIM %d 已锁定", slot);
+    TXTC(c, FN16, 120, 65, label, C_WARN);
+    TXTC(c, FN14, 120, 103, "请前往网页后台", C_TXT);
+    TXTC(c, FN14, 120, 127, "SIM 卡管理", C_TXT);
+    TXTC(c, FN14, 120, 151, "解锁 PIN / PUK 后使用", C_DIM);
+    gx_rrect(c, 66, 176, 108, 38, 19, TH()->a, 38 + (int)(press_amt(H_SIM_PIN_OK)*80));
+    gx_rrect_line(c, 66, 176, 108, 38, 19, 1, TH()->a, 100);
+    TXTC(c, FN16, 120, 201, "好的", C_TXT);
+    hit_add(66, 173, 108, 44, H_SIM_PIN_OK, 0, 0);
+    hit_fb(FB_BG, 0, 0, 0, 0, 0);
 }
 
 static void draw_traffic_alert(Cv *c)
