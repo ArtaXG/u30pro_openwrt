@@ -201,4 +201,38 @@ int main(void){
             subprocess.run([str(path/'test')],check=True,timeout=5)
 
 
+    def test_pd_probe_base_correction_and_read_faults(self):
+        source = (OVERLAY/'drivers/unisoc_platform/sprd_charger/power_delivery/sc27xx_pd.c').read_text()
+        probe = function(source, 'sc27xx_pd_probe')
+        start = probe.index('\tif (!regmap_read(pd->regmap, 0x2000')
+        correction = probe[start:probe.index('\n\tpd_irq =', start)]
+        program = r'''
+#include <assert.h>
+#include "u30pro-pmic-typec.h"
+struct pd {void *regmap; unsigned typec_base;};
+static unsigned low, high; static int failure;
+static int regmap_read(void *map, unsigned address, unsigned *value) {
+ (void)map; if ((int)address==failure) return -1;
+ *value=address==0x2000?low:high;return 0;
+}
+static unsigned apply(unsigned dt) {
+ struct pd device={0,dt},*pd=&device; unsigned pmic_id_low,pmic_id_high;
+CORRECTION
+ return pd->typec_base;
+}
+int main(void) {
+ low=0xa001;high=0x9651;assert(apply(0x300)==0x380);assert(apply(0x380)==0x380);
+ low=0xa000;assert(apply(0x300)==0x300);
+ low=0xb000;high=0x9360;assert(apply(0x380)==0x300);
+ low=0;high=0;assert(apply(0x420)==0x420);
+ low=0xa001;high=0x9651;failure=0x2000;assert(apply(0x300)==0x300);
+ failure=0x2004;assert(apply(0x300)==0x300);return 0;
+}
+'''.replace('CORRECTION', correction)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp);(path/'probe.c').write_text(program)
+            subprocess.run(['cc','-Wall','-Wextra','-Werror','-I',str(OVERLAY/'include/linux/usb'),str(path/'probe.c'),'-o',str(path/'probe')],check=True)
+            subprocess.run([str(path/'probe')],check=True)
+
+
 if __name__ == '__main__':unittest.main(verbosity=2)

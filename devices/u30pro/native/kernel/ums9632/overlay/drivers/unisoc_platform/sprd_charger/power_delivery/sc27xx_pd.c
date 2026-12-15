@@ -2,6 +2,7 @@
 // Copyright (C) 2019 Spreadtrum Communications Inc.
 
 #include <linux/delay.h>
+#include <linux/usb/u30pro-pmic-typec.h>
 #include <linux/extcon-provider.h>
 #include <linux/interrupt.h>
 #include <linux/kernel.h>
@@ -3058,6 +3059,7 @@ static int sc27xx_pd_probe(struct platform_device *pdev)
 	struct sc27xx_pd *pd;
 	const struct sc27xx_pd_variant_data *pdata;
 	int pd_irq, ret;
+	u32 pmic_id_low, pmic_id_high;
 
 	pr_info("%s  %d\n", __func__, __LINE__);
 
@@ -3112,6 +3114,14 @@ static int sc27xx_pd_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "failed to get typec reg address\n");
 		return ret;
 	}
+
+	/* Match the Type-C owner even when stock DT retains an older offset.
+	 * Unknown revisions retain their own DT; register-read failures do too.
+	 */
+	if (!regmap_read(pd->regmap, 0x2000, &pmic_id_low) &&
+	    !regmap_read(pd->regmap, 0x2004, &pmic_id_high))
+		pd->typec_base = u30pro_pmic_typec_base(pd->typec_base,
+						   pmic_id_low, pmic_id_high);
 
 	pd_irq = platform_get_irq(pdev, 0);
 	if (pd_irq < 0) {

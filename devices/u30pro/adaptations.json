@@ -206,8 +206,8 @@
   },
   "kernel/ums9632/overlay/drivers/unisoc_platform/sprd_charger/power_delivery/sc27xx_pd.c": {
     "source_sha256": "12c53116980b96cea02a3fcfc670a254eb1df8e2cf5be7ad58bfa4e6dd11e9a1",
-    "sha256": "6fff36162838d631d10a45127f61126199a1b3b1549cf93744e01c655e83f1d7",
-    "reason": " Share explicit MU3356 external-power-only boot policy across MUSB and PD. Keep incoming VBUS detection/data host, never enable internal boost; original U30 Pro path stays default."
+    "sha256": "e21c1357cde81c465cd496b6020167f640cfd0eef039c70ce2e1de836a50cf0c",
+    "reason": " Share explicit MU3356 external-power-only boot policy across MUSB and PD. Keep incoming VBUS detection/data host, never enable internal boost; original U30 Pro path stays default. Apply the same silicon-ID Type-C base correction as the Type-C driver to PD register accesses; preserve DT for unknown PMIC revisions and failed reads."
   },
   "ui/native-control/overlay/usr/libexec/rpcd/u30pro-wallpaper": {
     "source_sha256": "8d6816b6ae85ac5b8d25907616a866feb28e940bf42e0fa2fce230a38a0c3162",
