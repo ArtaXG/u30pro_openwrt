@@ -172,9 +172,12 @@ def dependencies():
 
 
 def upgrade_uhttpd():
+    artifacts = Path(LAYOUT["uhttpd_apks"])
+    runpy.run_path(str(TOP/"openwrt/uhttpd-state.py"))["inspect"](artifacts)
     subprocess.run(['docker', 'run', '--rm', '--platform', 'linux/arm64',
                     '-v', str(ROOT)+':/target',
                     '-v', str(TOP/'openwrt/upgrade-uhttpd.sh')+':/upgrade-uhttpd.sh:ro',
+                    '-v', str(artifacts)+':/uhttpd-apks:ro',
                     '--entrypoint', '/bin/sh', ROOT_IMAGE,
                     '/upgrade-uhttpd.sh', '/target'], check=True)
 

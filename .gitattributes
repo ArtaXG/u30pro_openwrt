@@ -16,3 +16,6 @@ openwrt/overlay/usr/lib/unisoc-bluetooth/vendor/** -text -whitespace
 kernel/patches/*.patch whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof
 upstream/patches/*.patch whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof
 devices/u30pro/overlay/** text eol=lf
+
+# Unified diff context prefixes intentionally precede tabs and blank lines.
+openwrt/uhttpd/*.patch -whitespace

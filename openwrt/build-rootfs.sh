@@ -89,6 +89,8 @@ URL=$BASEURL/$VER/targets/armsr/armv8
 # Build/install the patched APK before exposing LuCI's Mount Points page.
 BLOCK_APK=$TOP/work/block-mount-mu300.apk
 sh "$TOP/openwrt/build-block-mount.sh" "$BLOCK_APK"
+UHTTPD_APKS=${UNISOC_UHTTPD_APKS:-$(python3 "$TOP/openwrt/uhttpd-state.py" --path)}
+UNISOC_WRT_VER="$VER" sh "$TOP/openwrt/build-uhttpd.sh" "$UHTTPD_APKS"
 WIFI_APKS="$TOP/work/wifi-sae"
 UNISOC_WRT_VER="$VER" sh "$TOP/openwrt/build-hostapd.sh" "$WIFI_APKS"
 
@@ -148,7 +150,8 @@ docker run --rm --platform linux/arm64 \
   -v "$THEME_APK":/in/luci-theme-aurora.apk:ro \
   -v "$BLOCK_APK":/in/block-mount-mu300.apk:ro \
   -v "$BLOCK_APK.build-id":/in/block-mount.build-id:ro \
-  -v "$WIFI_APKS":/in/wifi-sae:ro \
+  -v "$UHTTPD_APKS":/uhttpd-apks:ro \
+    -v "$WIFI_APKS":/in/wifi-sae:ro \
   -v "$TOP/openwrt/luci-app-mu300/root/usr/libexec/unisoc-modem/disable-stock-upgrade":/in/stock-upgrade-policy:ro \
   -v "$TOP/installer":/in/ota-source/installer:ro \
   -v "$TOP/work/luci-app-aurora-config-1.2.5-r20260920.apk":/in/luci-app-aurora-config.apk:ro \
