@@ -21,6 +21,27 @@ class U30ProCards(fixtures.PhysicalCardsFixture):
                           MU300_U30PRO_RUN=self.run,MU300_U30PRO_MUX=self.hw)
         self.stub('mu300-u30pro-sim',f'exec /bin/sh "{self.controller}" "$@"')
 
+    def test_orphaned_incomplete_transaction_can_be_explicitly_retried(self):
+        for shell in self.each_shell():
+            self.args.write_bytes(b'zteboot.zte_boardid=3\0')
+            self.state.write_text(json.dumps(self.initial))
+            marker=self.run/'mu300/u30pro-switch-incomplete'
+            marker.touch()
+            pending=self.run/'mu300/u30pro-route-pending-0';pending.touch()
+            self.assertTrue(json.loads(self.call(shell,'status').stdout)['ready'])
+            result=self.call(shell,'apply','3')
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertFalse(marker.exists())
+            self.assertFalse(pending.exists())
+
+    def test_live_transaction_still_disables_selection(self):
+        import os
+        gate=self.run/'unisoc-data-sim-switch';gate.mkdir()
+        (gate/'pid').write_text(str(os.getpid()))
+        for shell in self.each_shell():
+            self.assertFalse(json.loads(self.call(shell,'status').stdout)['ready'])
+            self.assertIn('modem_busy',self.call(shell,'apply','1').stderr)
+
     def preinit(self,shell):
         return self.script(shell,TOP/'devices/u30pro/overlay/usr/sbin/u30pro-sim-preinit',**self.extra)
 

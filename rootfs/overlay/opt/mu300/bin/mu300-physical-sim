@@ -71,7 +71,10 @@ status)
         card_map "$board" "$actual" >/dev/null || actual=null
         [ ! -e "$R/mu300-dual-radio-ready" ] || ready=true
     fi
-    [ ! -e "$R/mu300/${model}-switch-incomplete" ] || ready=false
+    # Only a running transaction disables selection. A failed rollback keeps
+    # its markers, but a later explicit retry can finish the pending route.
+    owner=$(cat "${MU300_SIM_MUTEX:-$R/unisoc-data-sim-switch}/pid" 2>/dev/null || true)
+    case "$owner" in ''|*[!0-9]*) ;; *) kill -0 "$owner" 2>/dev/null && ready=false;; esac
     value=$(cfg "${model}_card")
     if card_map "$board" "$value" >/dev/null; then saved=$value; fi
     cards=$(cards "$board" | tr ' ' ',')
@@ -288,7 +291,7 @@ esac
 
 [ "${1:-}" = apply ] || exit 2
 target=${2:-}; validate "$target"; hw_ready || fail physical_mux_unavailable
-[ -e "$R/mu300-dual-radio-ready" ] && [ ! -e "$R/mu300/${model}-switch-incomplete" ] || fail dual_boot_required
+[ -e "$R/mu300-dual-radio-ready" ] || fail dual_boot_required
 mapping=$(card_map "$board" "$target"); set -- $mapping
 stack=$1; attribute=$2; value=$3
 permission=0; "$BIN/mu300-radio-allowed" "$stack" || permission=$?
@@ -337,9 +340,10 @@ remember() {
 }
 # No physical change: let the existing transaction handle same-card no-op,
 # SIM2 opt-in, WAN intent and rollback. Do not add a gratuitous ifdown.
-if [ "$previous" = "$target" ]; then
+if [ "$previous" = "$target" ] && [ ! -e "$R/mu300/${model}-route-pending-$stack" ]; then
     logical "$stack" || exit 1
     remember || fail storage_failed
+    rm -f "$R/mu300/${model}-switch-incomplete"
     exit 0
 fi
 wait_down() {

@@ -31,7 +31,17 @@ SOURCES['usr/sbin/u30pro-panel-control']='devices/u30pro/overlay/usr/sbin/u30pro
 for name in ('power_supply','extcon'):
     path='etc/hotplug.d/'+name+'/90-unisoc-wifi-sleep'
     SOURCES[path]='openwrt/luci-app-mu300/root/'+path
+# The language-enabled panel and battery event source travel through the
+# same ordinary/diff ownership path as the existing screen controls.
+for name in ('etc/init.d/unisoc-battery', 'etc/hotplug.d/power_supply/80-unisoc-battery'):
+    SOURCES[name]='openwrt/overlay/'+name
+for name in ('adapter.uc','events.uc','guard.uc','policy.uc','read.uc','watch.uc'):
+    key='usr/libexec/unisoc-battery/'+name
+    SOURCES[key]='openwrt/overlay/'+key
+SOURCES['usr/sbin/u30pro-battlog']='devices/u30pro/native/ui/native-control/overlay/usr/sbin/u30pro-battlog'
+SOURCES['etc/init.d/u30pro-panel']='devices/u30pro/overlay/etc/init.d/u30pro-panel'
 SAVED = {
+    'etc/config/luci': b"config core 'main'\n option lang 'en'\n option mediaurlbase '/luci-static/user-theme'\n",
     'etc/u30pro/game-scores.kv': b'2048=1024\nsnake=42\n',
     'etc/config/u30pro_native_control': b"config display 'display'\n option theme '2'\n option lock '1'\n",
     'etc/config/unisoc_modem': b"config modem 'main'\n option data_sim '1'\n",
@@ -92,7 +102,9 @@ class DifferentialTraffic(unittest.TestCase):
         builder = runpy.run_path(str(TOP / 'tools/u30pro-package.py'))
         with tempfile.TemporaryDirectory(prefix='screen-overlay-stage-') as tmp:
             root = Path(tmp)
+            builder['copy_tree'](TOP / 'openwrt/overlay', root)
             builder['copy_tree'](TOP / 'devices/u30pro/overlay', root)
+            shutil.copyfile(TOP / SOURCES['usr/sbin/u30pro-battlog'], root / 'usr/sbin/u30pro-battlog')
             builder['copy_tree'](TOP / 'openwrt/luci-app-mu300/root/usr/libexec/unisoc-modem',
                                  root / 'usr/libexec/unisoc-modem')
             builder['copy_tree'](TOP / 'openwrt/luci-app-mu300/root/etc/hotplug.d', root / 'etc/hotplug.d')
